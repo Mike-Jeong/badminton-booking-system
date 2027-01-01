@@ -526,11 +526,11 @@ isPaymentConfirmationRequired(booking, bookingDay)
 
 ### getPaymentAmountDue
 ```ts
-getPaymentAmountDue(memberType: MemberType, paymentConfirmationRequired: boolean): number
+getPaymentAmountDue(memberType: MemberType, paymentConfirmationRequired: boolean, bookingDate: Date): number
 ```
 - 순수 함수. DB 조회 없음(26.7번 참고).
 - `paymentConfirmationRequired`가 `false`면 `0`.
-- `true`이고 `memberType === "CASUAL"`이면 `16`, `"ANNUAL"`이면 `13`(고정 상수).
+- `true`이고 `memberType === "CASUAL"`이면 `18`, `"ANNUAL"`이면 `15`(고정 상수). 단, 예약일이 2027-01-01(Pacific/Auckland) 이전이면 각각 `16`/`13`.
 - `lookupBookingsByPhone`/`listBookingsForAdmin`이 각 예약 DTO에 `paymentAmountDue` 필드로 포함시켜 반환한다.
 
 ### uploadPaymentProof
@@ -804,15 +804,16 @@ listParticipantCodeExportLogs(limit?: number)
 
 **금액 규칙 (고정 상수, 관리자가 변경하는 UI는 이번 범위에 없음 — YAGNI)**
 - `paymentConfirmationRequired === false`(면제): $0 — 표시하지 않는다.
-- `paymentConfirmationRequired === true` && `memberType === CASUAL`: **$16**
-- `paymentConfirmationRequired === true` && `memberType === ANNUAL`(월 멤버 미등록 순수 연 멤버, 또는 월 멤버이지만 본인 등록 요일이 아닌 날 참여 포함): **$13**
-- 통화 표시 형식은 `$16`처럼 정수 달러 앞에 `$`만 붙인다(소수점/천단위 구분자 불필요 — 금액이 항상 정수 상수이므로 `Intl.NumberFormat` 같은 별도 포매팅 없이 `` `$${amount}` `` 템플릿으로 충분하다).
+- `paymentConfirmationRequired === true` && `memberType === CASUAL`: **$18**
+- `paymentConfirmationRequired === true` && `memberType === ANNUAL`(월 멤버 미등록 순수 연 멤버, 또는 월 멤버이지만 본인 등록 요일이 아닌 날 참여 포함): **$15**
+- 위 금액은 **예약일(`BookingDay.date`, Pacific/Auckland)이 2027-01-01 당일 이후**인 예약에 적용한다. 그 전 예약일은 이전 금액(캐주얼 **$16** / 연 멤버 **$13**)을 유지한다. 신청일이나 입금일은 기준이 아니다.
+- 통화 표시 형식은 `$18`처럼 정수 달러 앞에 `$`만 붙인다(소수점/천단위 구분자 불필요 — 금액이 항상 정수 상수이므로 `Intl.NumberFormat` 같은 별도 포매팅 없이 `` `$${amount}` `` 템플릿으로 충분하다).
 
 **적용 범위**: 판정 로직 자체(26.2)는 상태와 무관하게 계산되지만, 화면에 노출되는 것은 26.6에 따라 **`CONFIRMED` 상태 예약뿐**이다 — `WAITING`은 결제확인 UI 전체(배지·금액·버튼)가 보이지 않으므로 금액도 함께 보이지 않는다.
 
 **표시 위치 3곳**
-1. **공개 "내 예약 조회/취소" 화면(`CancelLookup`)**: `CONFIRMED` 상태 예약의 "결제확인" 열, 상태 배지 바로 아래에 `paymentAmountDue > 0`일 때만 금액을 보여준다(예: "입금 금액 $16"). 면제 배지에는 추가하지 않는다(이미 "면제"로 충분).
-2. **관리자 예약자 목록(`AdminBookingsPanel`)**: `CONFIRMED` 상태 예약의 결제확인 셀에서 상태 배지 바로 아래, "이미지 보기"/"대리 업로드"/"결제 확인" 버튼 행보다 위에 금액 텍스트를 보여준다(예: "입금 금액 $16"). 증빙 이미지가 아직 없어 "이미지 보기" 버튼이 없는 상태(미업로드)에도 항상 보이게 한다 — 관리자가 얼마를 받아야 하는지 미리 아는 것이 핵심 목적이므로 버튼 유무에 종속시키지 않는다.
+1. **공개 "내 예약 조회/취소" 화면(`CancelLookup`)**: `CONFIRMED` 상태 예약의 "결제확인" 열, 상태 배지 바로 아래에 `paymentAmountDue > 0`일 때만 금액을 보여준다(예: "입금 금액 $18"). 면제 배지에는 추가하지 않는다(이미 "면제"로 충분).
+2. **관리자 예약자 목록(`AdminBookingsPanel`)**: `CONFIRMED` 상태 예약의 결제확인 셀에서 상태 배지 바로 아래, "이미지 보기"/"대리 업로드"/"결제 확인" 버튼 행보다 위에 금액 텍스트를 보여준다(예: "입금 금액 $18"). 증빙 이미지가 아직 없어 "이미지 보기" 버튼이 없는 상태(미업로드)에도 항상 보이게 한다 — 관리자가 얼마를 받아야 하는지 미리 아는 것이 핵심 목적이므로 버튼 유무에 종속시키지 않는다.
 3. **관리자 예약일 상세 페이지(`app/admin/(protected)/booking-days/[id]/page.tsx`)**: "기본 정보" 카드에 "총 입금 예정 금액" 항목을 추가한다. **`CONFIRMED` 상태 예약만 합산**하며(`WAITING`/`CANCELLED` 제외), 이미 결제 확인된 건과 아직 미확인인 건을 구분하지 않고 "이 예약일에 총 얼마가 걷혀야 하는지"를 하나의 합계로 보여준다.
 
 **데이터 흐름**: 금액은 클라이언트에서 계산하지 않는다. 서버(`lookupBookingsByPhone`/`listBookingsForAdmin`)가 이미 계산해둔 `paymentConfirmationRequired`와 `memberType`을 바탕으로 각 예약 DTO에 `paymentAmountDue`(숫자, USD)를 함께 내려주고, 화면은 그 값을 그대로 표시/합산만 한다(19번 `getPaymentAmountDue` 참고). 새 DB 컬럼은 필요 없다(파생 값, 요청 시점 계산 원칙 유지).

@@ -266,7 +266,7 @@ export async function lookupBookingsByPhone(phone: string) {
       paymentConfirmationRequired,
       paymentConfirmed: b.paymentConfirmed,
       hasPaymentProof: b.paymentProof !== null,
-      paymentAmountDue: getPaymentAmountDue(b.memberType, paymentConfirmationRequired),
+      paymentAmountDue: getPaymentAmountDue(b.memberType, paymentConfirmationRequired, b.bookingDay.date),
     };
   });
 }
@@ -395,17 +395,18 @@ export async function listBookingsForAdmin(bookingDayId: string) {
         select: { date: true, dayOfWeek: true },
       })
     : null;
+  if (!bookingDay) {
+    return [];
+  }
 
-  const requirementMap = bookingDay
-    ? await batchComputePaymentConfirmationRequirements(
-        bookings.map((b) => ({
-          id: b.id,
-          memberType: b.memberType,
-          matchedAnnualMemberId: b.matchedAnnualMemberId,
-          bookingDay,
-        }))
-      )
-    : new Map<string, boolean>();
+  const requirementMap = await batchComputePaymentConfirmationRequirements(
+    bookings.map((b) => ({
+      id: b.id,
+      memberType: b.memberType,
+      matchedAnnualMemberId: b.matchedAnnualMemberId,
+      bookingDay,
+    }))
+  );
 
   return bookings.map((b) => {
     const paymentConfirmationRequired = requirementMap.get(b.id) ?? true;
@@ -421,7 +422,7 @@ export async function listBookingsForAdmin(bookingDayId: string) {
       paymentConfirmationRequired,
       paymentConfirmed: b.paymentConfirmed,
       hasPaymentProof: b.paymentProof !== null,
-      paymentAmountDue: getPaymentAmountDue(b.memberType, paymentConfirmationRequired),
+      paymentAmountDue: getPaymentAmountDue(b.memberType, paymentConfirmationRequired, bookingDay.date),
     };
   });
 }
