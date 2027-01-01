@@ -20,7 +20,7 @@ const MAX_PROOF_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB 상한(decisions.md D-
 // 입금 금액 고정 상수(requirements.md 26.7번). 관리자가 변경하는 UI는 이번 범위에 없음(YAGNI).
 // 예약일(신청일 아님)이 시행일 이후면 새 금액, 그 전이면 이전 금액을 적용한다.
 const NEW_PAYMENT_AMOUNT_EFFECTIVE_DATE = "2027-01-01"; // Pacific/Auckland 기준, 당일 포함
-const x: Record<MemberType, number> = { CASUAL: 18, ANNUAL: 15 };
+const PAYMENT_AMOUNT_USD: Record<MemberType, number> = { CASUAL: 18, ANNUAL: 15 };
 const PREVIOUS_PAYMENT_AMOUNT_USD: Record<MemberType, number> = { CASUAL: 16, ANNUAL: 13 };
 
 /**
